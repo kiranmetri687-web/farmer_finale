@@ -1,0 +1,6 @@
+{
+  "name": "Local Farmer Market Information System",
+  "description": "Direct-from-farm marketplace connecting local farmers and buyers with transparent pricing and delivery options.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": []
+}
