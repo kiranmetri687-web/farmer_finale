@@ -5,11 +5,14 @@ import { Phone, MapPin, CheckCircle, XCircle, Clock, ShoppingBag, IndianRupee } 
 
 interface MyOrdersProps {
   profile: Profile;
+  onOrderCancelled?: () => void;
 }
 
-export function MyOrders({ profile }: MyOrdersProps) {
+export function MyOrders({ profile, onOrderCancelled }: MyOrdersProps) {
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
+  const [cancellingId, setCancellingId] = useState<string | null>(null);
+  const [error, setError] = useState('');
 
   const fetchOrders = async () => {
     setLoading(true);
@@ -24,8 +27,18 @@ export function MyOrders({ profile }: MyOrdersProps) {
 
   const handleCancelOrder = async (orderId: string) => {
     if (confirm('Are you sure you want to cancel this order?')) {
-      await dbService.updateOrderStatus(orderId, 'cancelled');
-      fetchOrders();
+      setCancellingId(orderId);
+      setError('');
+      try {
+        await dbService.updateOrderStatus(orderId, 'cancelled');
+        setOrders(prev => prev.map(o => o.id === orderId ? { ...o, status: 'cancelled' } : o));
+        await fetchOrders();
+        onOrderCancelled?.();
+      } catch (err: any) {
+        setError(err.message || 'Failed to cancel order');
+      } finally {
+        setCancellingId(null);
+      }
     }
   };
 
@@ -39,6 +52,12 @@ export function MyOrders({ profile }: MyOrdersProps) {
         <h2 className="text-xl font-bold text-slate-900">My Orders History</h2>
         <p className="text-xs text-slate-500">Track and manage your agricultural orders placed with local farmers.</p>
       </div>
+
+      {error && (
+        <div className="p-3 bg-rose-50 border border-rose-200 text-rose-700 text-xs rounded-xl">
+          {error}
+        </div>
+      )}
 
       {orders.length === 0 ? (
         <div className="text-center py-16 bg-white rounded-2xl border border-slate-200 p-8">
@@ -117,9 +136,10 @@ export function MyOrders({ profile }: MyOrdersProps) {
                   {order.status === 'pending' && (
                     <button
                       onClick={() => handleCancelOrder(order.id)}
-                      className="w-full md:w-auto px-4 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 font-medium text-xs rounded-xl transition-colors"
+                      disabled={cancellingId === order.id}
+                      className="w-full md:w-auto px-4 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 font-medium text-xs rounded-xl transition-colors disabled:opacity-50 cursor-pointer"
                     >
-                      Cancel Order
+                      {cancellingId === order.id ? 'Cancelling...' : 'Cancel Order'}
                     </button>
                   )}
                 </div>

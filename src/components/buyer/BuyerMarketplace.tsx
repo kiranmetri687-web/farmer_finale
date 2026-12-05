@@ -7,9 +7,10 @@ import { Search, MapPin, Phone, MessageSquare, Scale, IndianRupee, ShoppingCart,
 interface BuyerMarketplaceProps {
   profile: Profile;
   onOrderPlaced: () => void;
+  refreshKey?: number;
 }
 
-export function BuyerMarketplace({ profile, onOrderPlaced }: BuyerMarketplaceProps) {
+export function BuyerMarketplace({ profile, onOrderPlaced, refreshKey = 0 }: BuyerMarketplaceProps) {
   const [crops, setCrops] = useState<Crop[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
@@ -24,7 +25,21 @@ export function BuyerMarketplace({ profile, onOrderPlaced }: BuyerMarketplacePro
 
   useEffect(() => {
     fetchCrops();
-  }, []);
+  }, [refreshKey]);
+
+  const handleStockUpdated = (cropId: string, orderedQuantityKg: number) => {
+    setCrops(prev =>
+      prev.map(c =>
+        c.id === cropId
+          ? {
+              ...c,
+              quantity_kg: Math.max(0, Math.round((Number(c.quantity_kg) - orderedQuantityKg) * 100) / 100),
+            }
+          : c
+      )
+    );
+    fetchCrops();
+  };
 
   // Filter crops based on search query (PIN, village, district, state, crop name)
   const query = searchQuery.toLowerCase().trim();
@@ -107,6 +122,7 @@ export function BuyerMarketplace({ profile, onOrderPlaced }: BuyerMarketplacePro
             const farmer = crop.farmer;
             const isLocal = farmer?.pincode === profile.pincode || farmer?.village.toLowerCase() === profile.village.toLowerCase();
             const discountedPrice = Math.round(crop.price_per_kg * (1 - (crop.discount_percent || 0) / 100));
+            const isOutOfStock = Number(crop.quantity_kg) <= 0;
 
             return (
               <div key={crop.id} className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs hover:shadow-md transition-shadow flex flex-col justify-between">
@@ -115,9 +131,14 @@ export function BuyerMarketplace({ profile, onOrderPlaced }: BuyerMarketplacePro
                     <img
                       src={crop.photo_url}
                       alt={crop.crop_name}
-                      className="w-full h-full object-cover"
+                      className={`w-full h-full object-cover ${isOutOfStock ? 'grayscale opacity-75' : ''}`}
                       referrerPolicy="no-referrer"
                     />
+                    {isOutOfStock && (
+                      <span className="absolute bottom-3 left-3 bg-rose-700 text-white font-bold text-xs px-3 py-1 rounded-lg shadow-md">
+                        Out of Stock
+                      </span>
+                    )}
                     {isLocal && (
                       <span className="absolute top-3 right-3 bg-emerald-600 text-white font-semibold text-xs px-2.5 py-1 rounded-lg shadow-sm">
                         Nearby Farmer
@@ -143,7 +164,12 @@ export function BuyerMarketplace({ profile, onOrderPlaced }: BuyerMarketplacePro
                       <div>Farmer: <strong className="text-slate-900">{farmer?.full_name || 'Local Farmer'}</strong></div>
                       <div className="flex items-center gap-1.5">
                         <Scale className="w-3.5 h-3.5 text-emerald-600" />
-                        <span>Available Stock: <strong className="text-slate-900">{crop.quantity_kg} kg</strong></span>
+                        <span>Available Stock: </span>
+                        {isOutOfStock ? (
+                          <strong className="text-rose-700 font-bold">Out of Stock (0 kg)</strong>
+                        ) : (
+                          <strong className="text-slate-900 tabular-nums">{crop.quantity_kg} kg</strong>
+                        )}
                       </div>
                       <div className="flex items-center gap-1.5">
                         <IndianRupee className="w-3.5 h-3.5 text-emerald-600" />
@@ -184,10 +210,15 @@ export function BuyerMarketplace({ profile, onOrderPlaced }: BuyerMarketplacePro
 
                   <button
                     onClick={() => setSelectedCropForOrder(crop)}
-                    className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs rounded-xl transition-colors shadow-sm flex items-center justify-center gap-2 cursor-pointer"
+                    disabled={isOutOfStock}
+                    className={`w-full py-2.5 font-semibold text-xs rounded-xl transition-colors shadow-sm flex items-center justify-center gap-2 ${
+                      isOutOfStock
+                        ? 'bg-slate-200 text-slate-500 cursor-not-allowed'
+                        : 'bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer'
+                    }`}
                   >
                     <ShoppingCart className="w-4 h-4" />
-                    <span>Buy / Order Now</span>
+                    <span>{isOutOfStock ? 'Out of Stock' : 'Buy / Order Now'}</span>
                   </button>
                 </div>
               </div>
@@ -201,6 +232,7 @@ export function BuyerMarketplace({ profile, onOrderPlaced }: BuyerMarketplacePro
           crop={selectedCropForOrder}
           buyer={profile}
           onClose={() => setSelectedCropForOrder(null)}
+          onStockUpdated={handleStockUpdated}
           onOrderPlaced={() => {
             setSelectedCropForOrder(null);
             onOrderPlaced();

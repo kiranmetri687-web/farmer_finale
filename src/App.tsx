@@ -29,6 +29,9 @@ export default function App() {
     return 'marketplace';
   });
 
+  const [cropsRefreshKey, setCropsRefreshKey] = useState(0);
+  const triggerCropsRefresh = () => setCropsRefreshKey(k => k + 1);
+
   useEffect(() => {
     if (profile) {
       setActiveTab(profile.role === 'farmer' ? 'crops' : 'marketplace');
@@ -83,24 +86,41 @@ export default function App() {
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 pb-24 md:pb-8">
         {profile.role === 'farmer' ? (
           <>
-            {activeTab === 'crops' && <ManageCrops profile={profile} />}
+            {activeTab === 'crops' && <ManageCrops profile={profile} refreshKey={cropsRefreshKey} />}
             {activeTab === 'add' && (
               <AddCropForm
                 profile={profile}
-                onCropAdded={() => setActiveTab('crops')}
+                onCropAdded={() => {
+                  triggerCropsRefresh();
+                  setActiveTab('crops');
+                }}
               />
             )}
-            {activeTab === 'orders' && <FarmerOrders profile={profile} />}
+            {activeTab === 'orders' && (
+              <FarmerOrders
+                profile={profile}
+                onOrderUpdated={triggerCropsRefresh}
+              />
+            )}
           </>
         ) : (
           <>
             {activeTab === 'marketplace' && (
               <BuyerMarketplace
                 profile={profile}
-                onOrderPlaced={() => setActiveTab('my-orders')}
+                refreshKey={cropsRefreshKey}
+                onOrderPlaced={() => {
+                  triggerCropsRefresh();
+                  setActiveTab('my-orders');
+                }}
               />
             )}
-            {activeTab === 'my-orders' && <MyOrders profile={profile} />}
+            {activeTab === 'my-orders' && (
+              <MyOrders
+                profile={profile}
+                onOrderCancelled={triggerCropsRefresh}
+              />
+            )}
           </>
         )}
       </main>

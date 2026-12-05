@@ -5,11 +5,14 @@ import { Phone, MapPin, CheckCircle, XCircle, Clock, Truck, ShoppingBag, IndianR
 
 interface FarmerOrdersProps {
   profile: Profile;
+  onOrderUpdated?: () => void;
 }
 
-export function FarmerOrders({ profile }: FarmerOrdersProps) {
+export function FarmerOrders({ profile, onOrderUpdated }: FarmerOrdersProps) {
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
+  const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const [error, setError] = useState('');
 
   const fetchOrders = async () => {
     setLoading(true);
@@ -23,11 +26,17 @@ export function FarmerOrders({ profile }: FarmerOrdersProps) {
   }, [profile.id]);
 
   const handleUpdateStatus = async (orderId: string, status: 'confirmed' | 'cancelled') => {
+    setUpdatingId(orderId);
+    setError('');
     try {
       await dbService.updateOrderStatus(orderId, status);
-      fetchOrders();
-    } catch (err) {
-      console.error(err);
+      setOrders(prev => prev.map(o => o.id === orderId ? { ...o, status } : o));
+      await fetchOrders();
+      onOrderUpdated?.();
+    } catch (err: any) {
+      setError(err.message || 'Failed to update order status');
+    } finally {
+      setUpdatingId(null);
     }
   };
 
@@ -41,6 +50,12 @@ export function FarmerOrders({ profile }: FarmerOrdersProps) {
         <h2 className="text-xl font-bold text-slate-900">Incoming Buyer Orders</h2>
         <p className="text-xs text-slate-500">Manage order requests placed by local buyers.</p>
       </div>
+
+      {error && (
+        <div className="p-3 bg-rose-50 border border-rose-200 text-rose-700 text-xs rounded-xl">
+          {error}
+        </div>
+      )}
 
       {orders.length === 0 ? (
         <div className="text-center py-16 bg-white rounded-2xl border border-slate-200 p-8">
@@ -120,15 +135,17 @@ export function FarmerOrders({ profile }: FarmerOrdersProps) {
                     <div className="flex gap-2 w-full md:w-auto">
                       <button
                         onClick={() => handleUpdateStatus(order.id, 'confirmed')}
-                        className="flex-1 md:flex-none px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-xs rounded-xl transition-colors shadow-sm"
+                        disabled={updatingId === order.id}
+                        className="flex-1 md:flex-none px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-xs rounded-xl transition-colors shadow-sm disabled:opacity-50 cursor-pointer"
                       >
-                        Confirm Order
+                        {updatingId === order.id ? 'Updating...' : 'Confirm Order'}
                       </button>
                       <button
                         onClick={() => handleUpdateStatus(order.id, 'cancelled')}
-                        className="flex-1 md:flex-none px-4 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 font-medium text-xs rounded-xl transition-colors"
+                        disabled={updatingId === order.id}
+                        className="flex-1 md:flex-none px-4 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 font-medium text-xs rounded-xl transition-colors disabled:opacity-50 cursor-pointer"
                       >
-                        Cancel
+                        {updatingId === order.id ? 'Updating...' : 'Cancel'}
                       </button>
                     </div>
                   )}

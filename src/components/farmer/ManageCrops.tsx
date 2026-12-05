@@ -5,9 +5,10 @@ import { Trash2, Edit2, Check, X, Tag, Scale, IndianRupee } from 'lucide-react';
 
 interface ManageCropsProps {
   profile: Profile;
+  refreshKey?: number;
 }
 
-export function ManageCrops({ profile }: ManageCropsProps) {
+export function ManageCrops({ profile, refreshKey = 0 }: ManageCropsProps) {
   const [crops, setCrops] = useState<Crop[]>([]);
   const [loading, setLoading] = useState(true);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -22,7 +23,7 @@ export function ManageCrops({ profile }: ManageCropsProps) {
 
   useEffect(() => {
     fetchCrops();
-  }, [profile.id]);
+  }, [profile.id, refreshKey]);
 
   const handleDelete = async (id: string) => {
     if (confirm('Are you sure you want to delete this crop listing?')) {
@@ -65,6 +66,7 @@ export function ManageCrops({ profile }: ManageCropsProps) {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {crops.map((crop) => {
             const discountedPrice = Math.round(crop.price_per_kg * (1 - (crop.discount_percent || 0) / 100));
+            const isOutOfStock = Number(crop.quantity_kg) <= 0;
 
             return (
               <div key={crop.id} className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs flex flex-col">
@@ -72,9 +74,14 @@ export function ManageCrops({ profile }: ManageCropsProps) {
                   <img
                     src={crop.photo_url}
                     alt={crop.crop_name}
-                    className="w-full h-full object-cover"
+                    className={`w-full h-full object-cover ${isOutOfStock ? 'grayscale opacity-75' : ''}`}
                     referrerPolicy="no-referrer"
                   />
+                  {isOutOfStock && (
+                    <span className="absolute bottom-3 left-3 bg-rose-700 text-white font-bold text-xs px-2.5 py-1 rounded-lg shadow-sm">
+                      Out of Stock
+                    </span>
+                  )}
                   {crop.discount_percent > 0 && (
                     <span className="absolute top-3 left-3 bg-rose-600 text-white font-bold text-xs px-2.5 py-1 rounded-lg shadow-sm">
                       {crop.discount_percent}% OFF
@@ -89,7 +96,12 @@ export function ManageCrops({ profile }: ManageCropsProps) {
                     <div className="space-y-1.5 text-xs text-slate-600 mb-4">
                       <div className="flex items-center gap-1.5">
                         <Scale className="w-3.5 h-3.5 text-emerald-600" />
-                        <span>Available Quantity: <strong className="text-slate-900">{crop.quantity_kg} kg</strong></span>
+                        <span>Available Quantity: </span>
+                        {isOutOfStock ? (
+                          <strong className="text-rose-700 font-bold">Out of Stock (0 kg)</strong>
+                        ) : (
+                          <strong className="text-slate-900 tabular-nums">{crop.quantity_kg} kg</strong>
+                        )}
                       </div>
                       <div className="flex items-center gap-1.5">
                         <IndianRupee className="w-3.5 h-3.5 text-emerald-600" />
