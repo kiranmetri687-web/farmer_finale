@@ -7,9 +7,10 @@ interface NavbarProps {
   activeTab: string;
   setActiveTab: (tab: string) => void;
   onLogout: () => void;
+  onOpenProfile: () => void;
 }
 
-export function Navbar({ profile, activeTab, setActiveTab, onLogout }: NavbarProps) {
+export function Navbar({ profile, activeTab, setActiveTab, onLogout, onOpenProfile }: NavbarProps) {
   const isFarmer = profile.role === 'farmer';
 
   return (
@@ -98,14 +99,22 @@ export function Navbar({ profile, activeTab, setActiveTab, onLogout }: NavbarPro
               <span className="truncate max-w-[120px]">{profile.village}, {profile.pincode}</span>
             </div>
 
-            <div className="flex items-center gap-1.5 pl-1 sm:pl-2 border-l border-slate-200">
-              <div className="w-7 h-7 sm:w-8 sm:h-8 bg-slate-200 text-slate-700 rounded-full flex items-center justify-center font-bold text-xs shrink-0">
-                <User className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-              </div>
-              <div className="hidden sm:block text-left">
-                <div className="text-xs font-bold text-slate-900 truncate max-w-[90px]">{profile.full_name}</div>
-                <div className="text-[10px] text-slate-500 capitalize">{profile.role}</div>
-              </div>
+            <div className="pl-1 sm:pl-2 border-l border-slate-200">
+              <button
+                type="button"
+                onClick={onOpenProfile}
+                title="My Profile / Edit Details"
+                aria-label="My Profile / Edit Details"
+                className="flex items-center gap-1.5 px-1.5 py-1 rounded-xl hover:bg-emerald-50 transition-colors cursor-pointer"
+              >
+                <div className="w-7 h-7 sm:w-8 sm:h-8 bg-emerald-100 text-emerald-800 rounded-full flex items-center justify-center font-bold text-xs shrink-0">
+                  <User className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                </div>
+                <div className="hidden sm:block text-left">
+                  <div className="text-xs font-bold text-slate-900 truncate max-w-[90px]">{profile.full_name}</div>
+                  <div className="text-[10px] text-slate-500 capitalize">{profile.role}</div>
+                </div>
+              </button>
             </div>
 
             <button

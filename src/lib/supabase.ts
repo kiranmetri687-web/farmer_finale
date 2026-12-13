@@ -119,6 +119,95 @@ export const dbService = {
     return data;
   },
 
+  async getCurrentAuthEmail(userId: string): Promise<string> {
+    if (!isSupabaseConfigured && isDemoMode) {
+      return localStorage.getItem(`krishi_mock_email_${userId}`) || '';
+    }
+    if (!supabase) return '';
+    const { data: { user } } = await supabase.auth.getUser();
+    return user?.email || '';
+  },
+
+  async updateProfile(
+    userId: string,
+    updates: Pick<Profile, 'full_name' | 'phone' | 'village' | 'district' | 'state' | 'pincode'>,
+    options?: { newEmail?: string; currentEmail?: string }
+  ): Promise<{ profile: Profile; emailChangeNotice: string }> {
+    const cleanUpdates = {
+      full_name: updates.full_name.trim(),
+      phone: updates.phone.trim(),
+      village: updates.village.trim(),
+      district: updates.district.trim(),
+      state: updates.state.trim(),
+      pincode: updates.pincode.trim(),
+    };
+
+    const trimmedNewEmail = options?.newEmail?.trim() || '';
+    const trimmedCurrentEmail = options?.currentEmail?.trim() || '';
+    const emailChanged = Boolean(trimmedNewEmail && trimmedNewEmail !== trimmedCurrentEmail);
+
+    if (!isSupabaseConfigured && isDemoMode) {
+      const profiles: Profile[] = JSON.parse(localStorage.getItem(MOCK_STORAGE_KEYS.PROFILES) || '[]');
+      const existing = profiles.find(p => p.id === userId);
+      const updatedProfile: Profile = existing
+        ? { ...existing, ...cleanUpdates }
+        : { id: userId, role: 'buyer', ...cleanUpdates };
+
+      const updatedProfiles = existing
+        ? profiles.map(p => (p.id === userId ? updatedProfile : p))
+        : [...profiles, updatedProfile];
+
+      localStorage.setItem(MOCK_STORAGE_KEYS.PROFILES, JSON.stringify(updatedProfiles));
+      localStorage.setItem('krishi_mock_current_user', JSON.stringify(updatedProfile));
+      if (trimmedNewEmail) {
+        localStorage.setItem(`krishi_mock_email_${userId}`, trimmedNewEmail);
+      }
+
+      return {
+        profile: updatedProfile,
+        emailChangeNotice: emailChanged ? 'Demo email updated locally.' : '',
+      };
+    }
+
+    if (!supabase) throw new Error('Supabase not connected');
+
+    const { data: { user } } = await supabase.auth.getUser();
+    const targetId = user?.id || userId;
+
+    const { data: updatedProfile, error: profileError } = await supabase
+      .from('profiles')
+      .update(cleanUpdates)
+      .eq('id', targetId)
+      .select('*')
+      .single();
+
+    if (profileError) throw profileError;
+
+    // Update Supabase Auth metadata
+    const { error: metaError } = await supabase.auth.updateUser({
+      data: {
+        full_name: cleanUpdates.full_name,
+        display_name: cleanUpdates.full_name,
+        phone: cleanUpdates.phone,
+      },
+    });
+    if (metaError) throw metaError;
+
+    let emailChangeNotice = '';
+    if (emailChanged) {
+      const { error: emailError } = await supabase.auth.updateUser({
+        email: trimmedNewEmail,
+      });
+      if (emailError) throw emailError;
+      emailChangeNotice = `A confirmation email has been sent to ${trimmedNewEmail}. Please check your inbox (and existing email if required) to confirm your new email address.`;
+    }
+
+    return {
+      profile: updatedProfile as Profile,
+      emailChangeNotice,
+    };
+  },
+
   async getCrops(): Promise<Crop[]> {
     if (!isSupabaseConfigured && isDemoMode) {
       const crops: Crop[] = JSON.parse(localStorage.getItem(MOCK_STORAGE_KEYS.CROPS) || '[]');

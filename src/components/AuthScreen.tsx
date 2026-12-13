@@ -172,6 +172,9 @@ export function AuthScreen({ onLoginSuccess }: AuthScreenProps) {
           profiles.push(newProfile);
           localStorage.setItem('krishi_mock_profiles', JSON.stringify(profiles));
           localStorage.setItem('krishi_mock_current_user', JSON.stringify(newProfile));
+          if (email.trim()) {
+            localStorage.setItem(`krishi_mock_email_${newProfile.id}`, email.trim());
+          }
           onLoginSuccess(newProfile);
         } else {
           let profile = profiles.find(p => p.full_name.toLowerCase().includes(email.toLowerCase()) || p.role === role);
@@ -180,6 +183,9 @@ export function AuthScreen({ onLoginSuccess }: AuthScreenProps) {
           }
           if (profile) {
             localStorage.setItem('krishi_mock_current_user', JSON.stringify(profile));
+            if (email.trim() && !localStorage.getItem(`krishi_mock_email_${profile.id}`)) {
+              localStorage.setItem(`krishi_mock_email_${profile.id}`, email.trim());
+            }
             onLoginSuccess(profile);
           } else {
             throw new Error('User not found in demo storage. Please register.');

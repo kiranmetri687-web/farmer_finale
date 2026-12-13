@@ -1,9 +1,10 @@
 import { useState, useEffect } from 'react';
 import { Profile } from './types';
-import { isSupabaseConfigured } from './lib/supabase';
+import { isSupabaseConfigured, supabase } from './lib/supabase';
 import { SetupScreen } from './components/SetupScreen';
 import { AuthScreen } from './components/AuthScreen';
 import { Navbar } from './components/Navbar';
+import { ProfileModal } from './components/ProfileModal';
 import { AddCropForm } from './components/farmer/AddCropForm';
 import { ManageCrops } from './components/farmer/ManageCrops';
 import { FarmerOrders } from './components/farmer/FarmerOrders';
@@ -31,6 +32,7 @@ export default function App() {
 
   const [cropsRefreshKey, setCropsRefreshKey] = useState(0);
   const triggerCropsRefresh = () => setCropsRefreshKey(k => k + 1);
+  const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
 
   useEffect(() => {
     if (profile) {
@@ -49,9 +51,19 @@ export default function App() {
     window.location.reload();
   };
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    if (isSupabaseConfigured && supabase) {
+      await supabase.auth.signOut().catch(() => {});
+    }
     localStorage.removeItem('krishi_mock_current_user');
+    setIsProfileModalOpen(false);
     setProfile(null);
+  };
+
+  const handleProfileUpdated = (updatedProfile: Profile) => {
+    setProfile(updatedProfile);
+    localStorage.setItem('krishi_mock_current_user', JSON.stringify(updatedProfile));
+    triggerCropsRefresh();
   };
 
   if (!hasConfigured) {
@@ -81,6 +93,7 @@ export default function App() {
         activeTab={activeTab}
         setActiveTab={setActiveTab}
         onLogout={handleLogout}
+        onOpenProfile={() => setIsProfileModalOpen(true)}
       />
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 pb-24 md:pb-8">
@@ -124,6 +137,14 @@ export default function App() {
           </>
         )}
       </main>
+
+      {isProfileModalOpen && (
+        <ProfileModal
+          profile={profile}
+          onClose={() => setIsProfileModalOpen(false)}
+          onProfileUpdated={handleProfileUpdated}
+        />
+      )}
 
       <footer className="bg-white border-t border-slate-200 py-6 text-center text-xs text-slate-500">
         Local Farmer Market Information System (KrishiMarket) &copy; {new Date().getFullYear()} — Direct Farm-to-Consumer Platform
